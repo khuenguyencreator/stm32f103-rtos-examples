@@ -272,18 +272,30 @@ static void MX_GPIO_Init(void)
 /* USER CODE BEGIN 4 */
 void StartTask1(void *argument)
 {
+  char line[] = "Task1 #000: 1111111111111111111111111111111111111111\r\n";
+  uint32_t cnt = 0;
   for(;;)
   {
-    uart_print_safe("Task1: 1111111111111111111111111111111111111111\r\n");
+    cnt++;
+    line[7] = '0' + (cnt / 100) % 10;   /* ghi so thu tu vao "#000" */
+    line[8] = '0' + (cnt / 10) % 10;
+    line[9] = '0' + cnt % 10;
+    uart_print_safe(line);
     osDelay(10);
   }
 }
 
 void StartTask2(void *argument)
 {
+  char line[] = "Task2 #000: 2222222222222222222222222222222222222222\r\n";
+  uint32_t cnt = 0;
   for(;;)
   {
-    uart_print_safe("Task2: 2222222222222222222222222222222222222222\r\n");
+    cnt++;
+    line[7] = '0' + (cnt / 100) % 10;   /* ghi so thu tu vao "#000" */
+    line[8] = '0' + (cnt / 10) % 10;
+    line[9] = '0' + cnt % 10;
+    uart_print_safe(line);
     osDelay(10);
   }
 }
