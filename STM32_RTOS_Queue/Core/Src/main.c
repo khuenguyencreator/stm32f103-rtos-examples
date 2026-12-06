@@ -6,7 +6,7 @@
   ******************************************************************************
   * @attention
   *
-  * Copyright (c) 2025 STMicroelectronics.
+  * Copyright (c) 2026 STMicroelectronics.
   * All rights reserved.
   *
   * This software is licensed under terms that can be found in the LICENSE file
@@ -22,7 +22,8 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include <stdio.h>
+#include <string.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -43,12 +44,24 @@
 /* Private variables ---------------------------------------------------------*/
 UART_HandleTypeDef huart1;
 
-/* Definitions for defaultTask */
-osThreadId_t defaultTaskHandle;
-const osThreadAttr_t defaultTask_attributes = {
-  .name = "defaultTask",
+/* Definitions for senderTask */
+osThreadId_t senderTaskHandle;
+const osThreadAttr_t senderTask_attributes = {
+  .name = "senderTask",
   .stack_size = 128 * 4,
   .priority = (osPriority_t) osPriorityNormal,
+};
+/* Definitions for receiveTask */
+osThreadId_t receiveTaskHandle;
+const osThreadAttr_t receiveTask_attributes = {
+  .name = "receiveTask",
+  .stack_size = 128 * 4,
+  .priority = (osPriority_t) osPriorityNormal,
+};
+/* Definitions for myQueue01 */
+osMessageQueueId_t myQueue01Handle;
+const osMessageQueueAttr_t myQueue01_attributes = {
+  .name = "myQueue01"
 };
 /* USER CODE BEGIN PV */
 
@@ -58,7 +71,8 @@ const osThreadAttr_t defaultTask_attributes = {
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART1_UART_Init(void);
-void StartDefaultTask(void *argument);
+void StartSenderTask(void *argument);
+void StartReceiveTask(void *argument);
 
 /* USER CODE BEGIN PFP */
 
@@ -118,13 +132,20 @@ int main(void)
   /* start timers, add new ones, ... */
   /* USER CODE END RTOS_TIMERS */
 
+  /* Create the queue(s) */
+  /* creation of myQueue01 */
+  myQueue01Handle = osMessageQueueNew (16, sizeof(uint8_t), &myQueue01_attributes);
+
   /* USER CODE BEGIN RTOS_QUEUES */
   /* add queues, ... */
   /* USER CODE END RTOS_QUEUES */
 
   /* Create the thread(s) */
-  /* creation of defaultTask */
-  defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
+  /* creation of senderTask */
+  senderTaskHandle = osThreadNew(StartSenderTask, NULL, &senderTask_attributes);
+
+  /* creation of receiveTask */
+  receiveTaskHandle = osThreadNew(StartReceiveTask, NULL, &receiveTask_attributes);
 
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
@@ -242,22 +263,48 @@ static void MX_GPIO_Init(void)
 
 /* USER CODE END 4 */
 
-/* USER CODE BEGIN Header_StartDefaultTask */
+/* USER CODE BEGIN Header_StartSenderTask */
 /**
-  * @brief  Function implementing the defaultTask thread.
+  * @brief  Function implementing the senderTask thread.
   * @param  argument: Not used
   * @retval None
   */
-/* USER CODE END Header_StartDefaultTask */
-void StartDefaultTask(void *argument)
+/* USER CODE END Header_StartSenderTask */
+void StartSenderTask(void *argument)
 {
   /* USER CODE BEGIN 5 */
-  /* Infinite loop */
+  uint8_t data = 0;
   for(;;)
   {
-    osDelay(1);
+    data++;
+    if (data > 100) data = 0;
+    osMessageQueuePut(myQueue01Handle, &data, 0, osWaitForever);
+    osDelay(500);
   }
   /* USER CODE END 5 */
+}
+
+/* USER CODE BEGIN Header_StartReceiveTask */
+/**
+* @brief Function implementing the receiveTask thread.
+* @param argument: Not used
+* @retval None
+*/
+/* USER CODE END Header_StartReceiveTask */
+void StartReceiveTask(void *argument)
+{
+  /* USER CODE BEGIN StartReceiveTask */
+  uint8_t received;
+  char buffer[32];
+  for(;;)
+  {
+    if (osMessageQueueGet(myQueue01Handle, &received, NULL, osWaitForever) == osOK)
+    {
+      sprintf(buffer, "Nhan duoc: %d\r\n", received);
+      HAL_UART_Transmit(&huart1, (uint8_t*)buffer, strlen(buffer), 100);
+    }
+  }
+  /* USER CODE END StartReceiveTask */
 }
 
 /**
@@ -296,8 +343,7 @@ void Error_Handler(void)
   }
   /* USER CODE END Error_Handler_Debug */
 }
-
-#ifdef  USE_FULL_ASSERT
+#ifdef USE_FULL_ASSERT
 /**
   * @brief  Reports the name of the source file and the source line number
   *         where the assert_param error has occurred.
